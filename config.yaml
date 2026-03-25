@@ -1,0 +1,25 @@
+symbols:
+  - AAPL
+  - MSFT
+  - NVDA
+option_type: put
+target_delta_min: -0.25
+target_delta_max: -0.15
+target_dte_min: 20
+target_dte_max: 45
+iv_change_threshold_pct: 15
+iv_zscore_threshold: 2.0
+day_open_change_threshold_pct: 25
+spread_max_ratio: 0.15
+min_open_interest: 100
+min_volume: 10
+polling_interval_minutes: 5
+ranking_run_time_jst: "07:00"
+timezone: Asia/Tokyo
+notification_channels:
+  - slack
+cooldown_minutes: 60
+market_wide_ratio_threshold: 0.5
+earnings_near_business_days: 3
+database_url: sqlite:///data/iv_alerts.db
+source_name: sample
