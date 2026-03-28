@@ -1,6 +1,6 @@
 # IV急変ランキング
 
-米国株オプションのプット候補を監視し、IV急変アラートと日次CSP候補ランキングを出力する最小実装です。保存先の本体はSQLite、共有用途としてSlack通知とGoogle Sheets出力に対応しています。
+米国株オプションのプット候補を監視し、IV急変に加えて downside skew を判定し、日次CSP候補ランキングを出力する最小実装です。保存先の本体はSQLite、共有用途としてSlack通知とGoogle Sheets出力に対応しています。
 
 ## 構成
 
@@ -45,7 +45,7 @@ cp .env.example .env
 - `GOOGLE_SERVICE_ACCOUNT_JSON`
 - `GOOGLE_SHEET_ID`
 
-`config.yaml` では、監視銘柄、デルタ帯、DTE帯、流動性閾値、通知先、ランキング時間帯などを変更できます。
+`config.yaml` では、監視銘柄、デルタ帯、DTE帯、流動性閾値に加えて、`skew`、`ranking`、`alerts` セクションで skew 判定、ランキングモード、通知強度ごとの送信可否を変更できます。
 
 ## 実行
 
@@ -76,9 +76,10 @@ python -c "from app.scheduler import run_monitor_loop; run_monitor_loop()"
 ## 実装メモ
 
 - `app/api_client.py` はサンプル実装です。実API未確定のため、現在は `base_url` 未設定時にサンプルチェーンを返します。
-- `app/main_monitor.py` は API取得 → 条件抽出 → SQLite保存 → IV判定 → Slack送信 → Sheets追記 の流れです。
-- `app/main_ranking.py` は当日最新スナップショットから `annualized_yield_strike` 降順でランキングを作成します。
+- `app/main_monitor.py` は API取得 → 同一symbol×満期で skew 計算 → 条件抽出 → SQLite保存 → IV+skew 判定 → Slack送信 → Sheets追記 の流れです。
+- `app/main_ranking.py` は当日最新スナップショットから `yield_only` / `yield_plus_skew` / `yield_plus_skew_plus_iv` のモードでランキングを作成します。
 - `app/main_earnings.py` は暫定のサンプル決算日更新です。実運用時は専用データソースへ差し替えてください。
+- skew は同一満期内のみで計算し、優先順は `put_call`、fallback は `put_atm` です。板が薄い契約は skew 構成から除外します。
 
 ## SQLiteテーブル
 
@@ -87,13 +88,24 @@ python -c "from app.scheduler import run_monitor_loop; run_monitor_loop()"
 - `daily_rankings`
 - `earnings_calendar`
 
-初回実行時に自動作成されます。
+初回実行時に自動作成され、既存SQLiteには migration で `skew_*` と `signal_strength` 関連カラムを追加します。既存データは保持されます。
 
 ## テスト
 
 ```bash
 pytest
 ```
+
+主な追加テスト:
+
+- put-call skew 計算
+- put-atm fallback
+- skew 不可時の `None`
+- skew change / z-score
+- signal strength 分類
+- skew 流動性除外
+- ranking mode のスコア
+- SQLite migration の後方互換
 
 ## 今後の差し替えポイント
 

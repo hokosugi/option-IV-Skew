@@ -31,45 +31,47 @@ class GoogleSheetsClient:
         spreadsheet = self._open_spreadsheet()
         if spreadsheet is None:
             return
-        rows = [
-            [
-                "date",
-                "symbol",
-                "option_symbol",
-                "expiration",
-                "strike",
-                "dte",
-                "delta",
-                "iv",
-                "mid_price",
-                "annualized_yield_strike",
-                "annualized_yield_underlying",
-                "spread_ratio",
-                "open_interest",
-                "volume",
-                "rank",
-            ]
-        ]
+        rows = [[
+            "date",
+            "symbol",
+            "option_symbol",
+            "expiration",
+            "strike",
+            "dte",
+            "delta",
+            "iv",
+            "mid_price",
+            "annualized_yield_strike",
+            "annualized_yield_underlying",
+            "spread_ratio",
+            "open_interest",
+            "volume",
+            "skew_selected",
+            "skew_rank_component",
+            "signal_strength",
+            "score",
+        ]]
         for record in rankings:
-            rows.append(
-                [
-                    record.ranking_date.isoformat(),
-                    record.symbol,
-                    record.option_symbol,
-                    record.expiration_date.isoformat(),
-                    record.strike,
-                    record.dte,
-                    record.delta,
-                    record.implied_volatility,
-                    record.mid_price,
-                    record.annualized_yield_strike,
-                    record.annualized_yield_underlying,
-                    record.spread_ratio,
-                    record.open_interest,
-                    record.volume,
-                    record.rank_value,
-                ]
-            )
+            rows.append([
+                record.ranking_date.isoformat(),
+                record.symbol,
+                record.option_symbol,
+                record.expiration_date.isoformat(),
+                record.strike,
+                record.dte,
+                record.delta,
+                record.implied_volatility,
+                record.mid_price,
+                record.annualized_yield_strike,
+                record.annualized_yield_underlying,
+                record.spread_ratio,
+                record.open_interest,
+                record.volume,
+                record.skew_selected,
+                record.skew_rank_component,
+                record.signal_strength,
+                record.rank_value,
+            ])
         self._retry_update(spreadsheet.worksheet("Daily Ranking"), rows)
 
     def append_alert_log(self, alert: AlertRecord) -> None:
@@ -86,6 +88,10 @@ class GoogleSheetsClient:
             alert.iv_change_pct,
             alert.iv_day_open_change_pct,
             alert.iv_zscore,
+            alert.skew_selected,
+            alert.skew_change_abs,
+            alert.skew_zscore,
+            alert.signal_strength,
             alert.reason_label,
             alert.notification_status,
         ]

@@ -163,5 +163,47 @@ class OptionsApiClient:
                     "underlying_price": 201.4,
                     "quote_timestamp": now.isoformat(),
                 }
+            ),
+            RawOptionContract(
+                {
+                    "option_symbol": f"{symbol}_20260417C220",
+                    "expiration_date": sample_expiry,
+                    "strike": 220,
+                    "option_type": "call",
+                    "bid": 2.35,
+                    "ask": 2.55,
+                    "last": 2.45,
+                    "mark": 2.45,
+                    "volume": 130,
+                    "open_interest": 700,
+                    "implied_volatility": 0.22,
+                    "delta": 0.21,
+                    "gamma": 0.03,
+                    "theta": -0.07,
+                    "vega": 0.10,
+                    "underlying_price": 201.4,
+                    "quote_timestamp": now.isoformat(),
+                }
+            ),
+            RawOptionContract(
+                {
+                    "option_symbol": f"{symbol}_20260417C200",
+                    "expiration_date": sample_expiry,
+                    "strike": 200,
+                    "option_type": "call",
+                    "bid": 7.75,
+                    "ask": 8.05,
+                    "last": 7.9,
+                    "mark": 7.9,
+                    "volume": 400,
+                    "open_interest": 1200,
+                    "implied_volatility": 0.24,
+                    "delta": 0.49,
+                    "gamma": 0.05,
+                    "theta": -0.11,
+                    "vega": 0.18,
+                    "underlying_price": 201.4,
+                    "quote_timestamp": now.isoformat(),
+                }
             )
         ]

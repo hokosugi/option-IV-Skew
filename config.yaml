@@ -23,3 +23,27 @@ market_wide_ratio_threshold: 0.5
 earnings_near_business_days: 3
 database_url: sqlite:///data/iv_alerts.db
 source_name: sample
+skew:
+  enabled: true
+  method_priority:
+    - put_call
+    - put_atm
+  put_target_delta: -0.20
+  call_target_delta: 0.20
+  atm_target_delta: 0.50
+  delta_tolerance: 0.05
+  skew_change_threshold_abs: 0.03
+  skew_zscore_threshold: 2.0
+  min_liquidity_for_skew:
+    max_spread_ratio: 0.20
+    min_open_interest: 50
+    min_volume: 1
+ranking:
+  mode: yield_plus_skew
+  alpha_iv_change: 0.2
+  beta_skew: 0.3
+  gamma_spread: 0.3
+alerts:
+  notify_info: false
+  notify_warning: true
+  notify_strong: true

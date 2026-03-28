@@ -19,9 +19,42 @@ def load_dotenv(dotenv_path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        os.environ.setdefault(key, value)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+@dataclass
+class SkewLiquiditySettings:
+    max_spread_ratio: float = 0.20
+    min_open_interest: int = 50
+    min_volume: int = 1
+
+
+@dataclass
+class SkewSettings:
+    enabled: bool = True
+    method_priority: list[str] = field(default_factory=lambda: ["put_call", "put_atm"])
+    put_target_delta: float = -0.20
+    call_target_delta: float = 0.20
+    atm_target_delta: float = 0.50
+    delta_tolerance: float = 0.05
+    skew_change_threshold_abs: float = 0.03
+    skew_zscore_threshold: float = 2.0
+    min_liquidity_for_skew: SkewLiquiditySettings = field(default_factory=SkewLiquiditySettings)
+
+
+@dataclass
+class RankingSettings:
+    mode: str = "yield_plus_skew"
+    alpha_iv_change: float = 0.2
+    beta_skew: float = 0.3
+    gamma_spread: float = 0.3
+
+
+@dataclass
+class AlertChannelSettings:
+    notify_info: bool = False
+    notify_warning: bool = True
+    notify_strong: bool = True
 
 
 @dataclass
@@ -52,6 +85,9 @@ class Settings:
     google_sheet_id: str | None = None
     api_key: str | None = None
     api_base_url: str | None = None
+    skew: SkewSettings = field(default_factory=SkewSettings)
+    ranking: RankingSettings = field(default_factory=RankingSettings)
+    alerts: AlertChannelSettings = field(default_factory=AlertChannelSettings)
 
     @property
     def database_path(self) -> Path:
@@ -77,46 +113,81 @@ def _merge_env(data: dict[str, Any]) -> dict[str, Any]:
     return merged
 
 
-def load_settings(
-    config_path: str | Path = "config.yaml",
-    dotenv_path: str | Path = ".env",
-) -> Settings:
+def load_settings(config_path: str | Path = "config.yaml", dotenv_path: str | Path = ".env") -> Settings:
     load_dotenv(Path(dotenv_path))
     raw = _load_config(Path(config_path))
     merged = _merge_env(raw)
-    return Settings(**merged)
+    return _settings_from_dict(merged)
+
+
+def _settings_from_dict(data: dict[str, Any]) -> Settings:
+    payload = dict(data)
+    skew_data = payload.pop("skew", {}) or {}
+    ranking_data = payload.pop("ranking", {}) or {}
+    alerts_data = payload.pop("alerts", {}) or {}
+
+    skew_liquidity = SkewLiquiditySettings(**(skew_data.pop("min_liquidity_for_skew", {}) or {}))
+    skew = SkewSettings(min_liquidity_for_skew=skew_liquidity, **skew_data)
+    ranking = RankingSettings(**ranking_data)
+    alerts = AlertChannelSettings(**alerts_data)
+    return Settings(skew=skew, ranking=ranking, alerts=alerts, **payload)
 
 
 def _load_config(config_path: Path) -> dict[str, Any]:
     text = config_path.read_text(encoding="utf-8")
     if yaml is not None:
         return yaml.safe_load(text) or {}
-    return _parse_simple_yaml(text)
+    return _parse_yaml_like(text)
 
 
-def _parse_simple_yaml(text: str) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    current_list_key: str | None = None
-    for raw_line in text.splitlines():
-        line = raw_line.rstrip()
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        if line.startswith("  - ") and current_list_key:
-            result.setdefault(current_list_key, []).append(_parse_scalar(stripped[2:].strip()))
-            continue
-        current_list_key = None
-        if ":" not in stripped:
-            continue
-        key, value = stripped.split(":", 1)
-        key = key.strip()
-        value = value.strip()
-        if not value:
-            result[key] = []
-            current_list_key = key
-        else:
-            result[key] = _parse_scalar(value)
-    return result
+def _parse_yaml_like(text: str) -> dict[str, Any]:
+    lines = [line.rstrip("\n") for line in text.splitlines()]
+
+    def parse_block(start: int, indent: int) -> tuple[Any, int]:
+        mapping: dict[str, Any] = {}
+        sequence: list[Any] | None = None
+        index = start
+        while index < len(lines):
+            raw = lines[index]
+            stripped = raw.strip()
+            if not stripped or stripped.startswith("#"):
+                index += 1
+                continue
+            current_indent = len(raw) - len(raw.lstrip(" "))
+            if current_indent < indent:
+                break
+            if stripped.startswith("- "):
+                if sequence is None:
+                    sequence = []
+                value_text = stripped[2:].strip()
+                if value_text:
+                    sequence.append(_parse_scalar(value_text))
+                    index += 1
+                    continue
+                nested, next_index = parse_block(index + 1, current_indent + 2)
+                sequence.append(nested)
+                index = next_index
+                continue
+
+            if sequence is not None:
+                break
+
+            key, value = stripped.split(":", 1)
+            key = key.strip()
+            value = value.strip()
+            if value:
+                mapping[key] = _parse_scalar(value)
+                index += 1
+                continue
+
+            nested, next_index = parse_block(index + 1, current_indent + 2)
+            mapping[key] = nested
+            index = next_index
+
+        return (sequence if sequence is not None else mapping), index
+
+    parsed, _ = parse_block(0, 0)
+    return parsed if isinstance(parsed, dict) else {}
 
 
 def _parse_scalar(value: str) -> Any:

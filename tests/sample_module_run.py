@@ -96,6 +96,11 @@ def run_sample() -> None:
         previous_iv=0.28,
         day_open_iv=0.27,
         iv_zscore=current_zscore,
+        skew_selected=0.08,
+        skew_change_abs=0.04,
+        skew_change_pct=100.0,
+        skew_zscore=2.4,
+        skew_method="put_call",
         earnings_date=date(2026, 4, 10),
         market_wide_triggered=False,
     )
